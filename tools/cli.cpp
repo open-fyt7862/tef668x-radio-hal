@@ -131,6 +131,8 @@ bool parse(const std::vector<std::string>& args, Parsed& out, std::string& error
             if (!need(a, out.options.control)) return false;
         } else if (a == "--patch-dir") {
             if (!need(a, out.options.patchDir)) return false;
+        } else if (a == "--patch-module") {
+            if (!need(a, out.options.patchModule)) return false;
         } else if (a == "--region") {
             if (!need(a, v)) return false;
             if (v != "eu" && v != "us") {
@@ -162,6 +164,10 @@ bool parse(const std::vector<std::string>& args, Parsed& out, std::string& error
         } else {
             break;  // commands start here
         }
+    }
+    if (!out.options.patchDir.empty() && !out.options.patchModule.empty()) {
+        error = "--patch-dir and --patch-module exclude each other";
+        return false;
     }
 
     for (; i < args.size(); ++i) {
@@ -263,6 +269,8 @@ const char* usage() {
            "                     (default /sys/devices/platform/fyt-ioctrl/radio);\n"
            "                     none: another driver holds the lines, line commands are skipped\n"
            "  --patch-dir DIR    holds <version>.patch and optional <version>.lut (user-supplied)\n"
+           "  --patch-module KO  read the patch from the stock tuner module file (read-only,\n"
+           "                     never loaded), e.g. /mnt/vendor/socko/nxp685x_fm.ko\n"
            "  --region eu|us     band limits and de-emphasis (default eu)\n"
            "  --clock HZ         reference clock (default 4000000)\n"
            "  --timing NAME=MS   off_settle power_settle reset_hold reset_release\n"

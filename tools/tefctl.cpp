@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "cli.h"
+#include "tef668x/elf_patch.h"
 #include "tef668x/file_patch.h"
 #include "tef668x/rds.h"
 #include "tef668x/transport.h"
@@ -31,7 +32,7 @@ public:
 class NoPatch : public PatchProvider {
 public:
     bool load(int version, PatchSet&, std::string& error) override {
-        error = "no --patch-dir given (needed for version " + std::to_string(version) + ")";
+        error = "no --patch-dir or --patch-module given (needed for version " + std::to_string(version) + ")";
         return false;
     }
 };
@@ -70,10 +71,12 @@ int run(cli::Parsed& p) {
     else
         control = std::make_unique<SysfsRadioControl>(p.options.control);
     std::unique_ptr<PatchProvider> patches;
-    if (p.options.patchDir.empty())
-        patches = std::make_unique<NoPatch>();
-    else
+    if (!p.options.patchModule.empty())
+        patches = std::make_unique<ModulePatchProvider>(p.options.patchModule);
+    else if (!p.options.patchDir.empty())
         patches = std::make_unique<DirectoryPatchProvider>(p.options.patchDir);
+    else
+        patches = std::make_unique<NoPatch>();
 
     Tuner tuner(transport, *control, *patches);
     tuner.setTimings(p.options.timings);

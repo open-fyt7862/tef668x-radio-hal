@@ -9,6 +9,7 @@ option(TEF668X_BUILD_TESTS "Build host unit tests (downloads googletest)" ON)
 
 add_library(tef668x STATIC
     src/commands.cpp
+    src/elf_patch.cpp
     src/file_patch.cpp
     src/radio_control.cpp
     src/rds.cpp
@@ -37,6 +38,7 @@ if(TEF668X_BUILD_TESTS AND NOT ANDROID)
     enable_testing()
     add_executable(tef668x_tests
         tests/cli_test.cpp
+        tests/elf_patch_test.cpp
         tests/file_patch_test.cpp
         tests/rds_test.cpp
         tests/transport_test.cpp

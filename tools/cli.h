@@ -16,6 +16,7 @@ struct Options {
     // already holds the lines (the stock 4.14 unit).
     std::string control = "/sys/devices/platform/fyt-ioctrl/radio";
     std::string patchDir;          // empty: no patch available (attach/id only)
+    std::string patchModule;       // stock module file to read the patch from (excludes patchDir)
     std::string region = "eu";     // eu (50 us) or us (75 us, RBDS, 200 kHz FM step)
     uint32_t clockHz = 4000000;
     PowerTimings timings;

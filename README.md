@@ -16,18 +16,20 @@ unit tests pass against a simulated chip. The bench test on a real unit has not 
 | `include/tef668x/radio_control.h`, `src/radio_control.cpp` | Power, reset and antenna lines through a board driver's sysfs files (`power`, `antenna`, `reset`, values `0`/`1`). The library never drives GPIOs itself |
 | `include/tef668x/patch.h` | Start-up patch input (`PatchProvider`) and version selection |
 | `include/tef668x/file_patch.h`, `src/file_patch.cpp` | `DirectoryPatchProvider`: reads `<version>.patch` and optional `<version>.lut` from a directory the user supplies (64 KiB limit per file) |
+| `include/tef668x/elf_patch.h`, `src/elf_patch.cpp` | `ModulePatchProvider`: reads the patch and lookup table of set 1.02 or 2.05 from the stock tuner kernel module file, by symbol name, at runtime. The file is opened read-only as data (never loaded or mapped executable); a 64-bit little-endian relocatable ELF reader refuses a symbol that is missing, not unique, not a data object, outside its section, larger than 64 KiB or overlapping a relocation |
 | `tools/tefctl.cpp`, `tools/cli.*` | `tefctl` bench tool: runs a sequence of commands (power-up, tune, seek, quality, RDS, mute, volume, power-down) in one process and stops at the first failure |
 | `include/tef668x/tuner.h`, `src/tuner.cpp` | Power-up, patch upload, reference clock, activate, region settings, tune, step, seek, quality, RDS read, mute, volume, recovery, power-down |
 | `include/tef668x/rds.h`, `src/rds.cpp` | RDS/RBDS decoder: PI, PTY, TP, TA, music/speech, PS, RadioText (A and B), AF (method A codes), clock time, RadioText+ title/artist/album |
 | `tests/` | Host unit tests with googletest against a simulated chip, fake lines, a fake clock and a fake syscall layer |
 
-Planned: a reader that takes the patch out of the stock tuner module file on the device at runtime, and the AIDL
-HAL (`android/`) with its SELinux, VINTF and init files.
+Planned: the AIDL HAL (`android/`) with its SELinux, VINTF and init files. Reading the module's boot settings table
+is not implemented: the HAL applies its own settings (`Tuner::setBootSettings`).
 
 ## Bench tool
 
 ```sh
 tefctl --patch-dir /sdcard/tef up tune 98.1 quality rds 20 wait 30 down
+tefctl --patch-module /mnt/vendor/socko/nxp685x_fm.ko up id   # patch read from the stock module file
 tefctl --control none attach quality      # lines held by another driver, chip already running
 tefctl --timing reset_hold=500 up id      # correct a power-up wait without rebuilding
 ```
@@ -41,7 +43,10 @@ line says which and why), 2 bad arguments or the I2C device could not be opened.
 
 This repository contains **only original code and text**. It ships no NXP or FYT patch, lookup table or settings
 table, and no decompiled code. The start-up patch is NXP's and must come from the device at runtime (for example the
-stock tuner module file on a read-only partition) or from a file the user supplies. Tests use synthetic bytes.
+stock tuner module file on a read-only partition) or from a file the user supplies. Tests use synthetic bytes. The
+module's table names (`PatchByteValues`, `LutByteValues`, `PatchByteValues205`, `LutByteValues205`) appear in the code
+only so the reader can find the tables. One optional test reads a real module when `TEF668X_TEST_MODULE` names its
+path; it checks sizes only and prints no bytes.
 
 ## Safety rules the code enforces
 

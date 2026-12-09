@@ -94,3 +94,13 @@ TEST(CliRegion, Us) {
     EXPECT_TRUE(r.rbds);
     EXPECT_EQ(regionFor("eu").deemphasisUs, 50);
 }
+
+TEST(CliParse, PatchModuleOption) {
+    Parsed p;
+    std::string e;
+    ASSERT_TRUE(parse({"--patch-module", "/mnt/vendor/socko/m.ko", "up"}, p, e)) << e;
+    EXPECT_EQ(p.options.patchModule, "/mnt/vendor/socko/m.ko");
+    EXPECT_FALSE(parse({"--patch-module", "/a.ko", "--patch-dir", "/x", "up"}, p, e));
+    EXPECT_NE(e.find("exclude"), std::string::npos);
+    EXPECT_FALSE(parse({"--patch-module"}, p, e));
+}

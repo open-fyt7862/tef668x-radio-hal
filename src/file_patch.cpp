@@ -4,7 +4,6 @@
 #include <cerrno>
 #include <cstring>
 #include <fstream>
-#include <iterator>
 #include <sys/stat.h>
 
 namespace tef668x {
@@ -32,8 +31,9 @@ bool readSmallFile(const std::string& path, size_t maxBytes, std::vector<uint8_t
         error = "open " + path + ": " + std::strerror(errno);
         return false;
     }
-    out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-    if (f.bad()) {
+    out.resize(static_cast<size_t>(st.st_size));
+    f.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size()));
+    if (f.gcount() != static_cast<std::streamsize>(out.size()) || f.bad()) {
         error = "read " + path + " failed";
         return false;
     }
