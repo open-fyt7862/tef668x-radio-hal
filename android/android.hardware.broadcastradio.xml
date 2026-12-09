@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tells the framework the device has a broadcast radio. -->
+<permissions>
+    <feature name="android.hardware.broadcastradio" />
+</permissions>

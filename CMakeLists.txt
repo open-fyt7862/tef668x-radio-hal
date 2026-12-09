@@ -12,6 +12,7 @@ add_library(tef668x STATIC
     src/elf_patch.cpp
     src/file_patch.cpp
     src/radio_control.cpp
+    src/radio_core.cpp
     src/rds.cpp
     src/transport.cpp
     src/tuner.cpp
@@ -40,6 +41,7 @@ if(TEF668X_BUILD_TESTS AND NOT ANDROID)
         tests/cli_test.cpp
         tests/elf_patch_test.cpp
         tests/file_patch_test.cpp
+        tests/radio_core_test.cpp
         tests/rds_test.cpp
         tests/transport_test.cpp
         tests/tuner_test.cpp

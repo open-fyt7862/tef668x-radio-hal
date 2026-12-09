@@ -1,11 +1,12 @@
 # tef668x-radio-hal
 
-An open userspace driver for the NXP TEF668x (TEF6686 and relatives) car radio tuner on Linux and Android, and
-(planned) an AIDL `broadcastradio` HAL on top of it. Written for the FYT UIS7862 head units, where the tuner sits at
+An open userspace driver for the NXP TEF668x (TEF6686 and relatives) car radio tuner on Linux and Android, and an
+AIDL `broadcastradio` HAL on top of it. Written for the FYT UIS7862 head units, where the tuner sits at
 address 0x64 on `/dev/i2c-4`, but nothing in the core library is board-specific.
 
 Status: **early, untested on hardware.** The core library builds on macOS and Linux and for Android arm64, and its
-unit tests pass against a simulated chip. The bench test on a real unit has not run yet.
+unit tests pass against a simulated chip. The AIDL HAL in `android/` has **not been built in an AOSP tree**; see
+[`android/README.md`](android/README.md). The bench test on a real unit has not run yet.
 
 ## What is here
 
@@ -20,10 +21,12 @@ unit tests pass against a simulated chip. The bench test on a real unit has not 
 | `tools/tefctl.cpp`, `tools/cli.*` | `tefctl` bench tool: runs a sequence of commands (power-up, tune, seek, quality, RDS, mute, volume, power-down) in one process and stops at the first failure |
 | `include/tef668x/tuner.h`, `src/tuner.cpp` | Power-up, patch upload, reference clock, activate, region settings, tune, step, seek, quality, RDS read, mute, volume, recovery, power-down |
 | `include/tef668x/rds.h`, `src/rds.cpp` | RDS/RBDS decoder: PI, PTY, TP, TA, music/speech, PS, RadioText (A and B), AF (method A codes), clock time, RadioText+ title/artist/album |
+| `include/tef668x/radio_core.h`, `src/radio_core.cpp` | `RadioCore`: the HAL's behaviour without Android types. Lazy power-up on the first tune, region presets, frequency checks, seek and step, RDS and signal polling with change-only reports, keep-alive and idle power-down, vendor parameters `tef668x.power`, `tef668x.status`, `tef668x.region` |
+| `android/` | AIDL `IBroadcastRadio/amfm` service (a thin adapter around `RadioCore` on one worker thread), init `.rc`, VINTF fragment, feature XML, SELinux policy. Built by `Android.bp` in an AOSP tree only |
 | `tests/` | Host unit tests with googletest against a simulated chip, fake lines, a fake clock and a fake syscall layer |
 
-Planned: the AIDL HAL (`android/`) with its SELinux, VINTF and init files. Reading the module's boot settings table
-is not implemented: the HAL applies its own settings (`Tuner::setBootSettings`).
+Reading the module's boot settings table is not implemented: the HAL applies its own settings
+(`Tuner::setBootSettings`).
 
 ## Bench tool
 

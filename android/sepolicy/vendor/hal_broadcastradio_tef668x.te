@@ -1,0 +1,30 @@
+# Broadcast radio HAL for the NXP TEF668x tuner on /dev/i2c-4, address 0x64.
+# The types i2c4_device, sysfs_fyt_radio and fyt_socko_file are declared by the
+# board (5.15) policy, not here.
+
+type hal_broadcastradio_tef668x, domain;
+type hal_broadcastradio_tef668x_exec, exec_type, vendor_file_type, file_type;
+
+hal_server_domain(hal_broadcastradio_tef668x, hal_broadcastradio)
+init_daemon_domain(hal_broadcastradio_tef668x)
+binder_use(hal_broadcastradio_tef668x)
+
+# I2C: open the bus and set the one address. SELinux cannot restrict the
+# address; the HAL's transport enforces 0x64 in code (see INTERFACES.md §2).
+allow hal_broadcastradio_tef668x i2c4_device:chr_file rw_file_perms;
+allowxperm hal_broadcastradio_tef668x i2c4_device:chr_file ioctl { 0x0703 0x0705 };
+
+# Tuner power, reset and antenna lines through fyt_ioctrl's radio group.
+allow hal_broadcastradio_tef668x sysfs_fyt_radio:file rw_file_perms;
+
+# Start-up patch: the stock module, read as a data file only.
+allow hal_broadcastradio_tef668x fyt_socko_file:dir search;
+allow hal_broadcastradio_tef668x fyt_socko_file:file { open read getattr };
+
+# Optional user-supplied patch directory (property ro.vendor.tef668x.patch_dir).
+get_prop(hal_broadcastradio_tef668x, vendor_default_prop)
+
+# Never: combined transfers, forced addresses, executing or loading the module.
+neverallowxperm hal_broadcastradio_tef668x i2c4_device:chr_file ioctl { 0x0706 0x0707 };
+neverallow hal_broadcastradio_tef668x fyt_socko_file:file { execute map write };
+neverallow hal_broadcastradio_tef668x self:capability sys_module;

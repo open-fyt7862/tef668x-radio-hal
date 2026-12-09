@@ -1,0 +1,7 @@
+service vendor.broadcastradio-tef668x /vendor/bin/hw/android.hardware.broadcastradio-service.tef668x
+    interface aidl android.hardware.broadcastradio.IBroadcastRadio/amfm
+    class hal
+    user vendor_fmradio
+    group vendor_fmradio
+    capabilities
+    task_profiles ServiceCapacityLow
