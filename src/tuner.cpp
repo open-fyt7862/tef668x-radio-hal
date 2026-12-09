@@ -248,6 +248,18 @@ Status Tuner::setVolume(int16_t tenthDb) {
     return Status::kOk;
 }
 
+Status Tuner::attach(Band band) {
+    powered_ = false;
+    uint16_t op = 0;
+    Status s = operationStatus(op);
+    if (s != Status::kOk) return fail(Status::kNoChip, "no answer from tuner: " + error_);
+    if (op < 2) return fail(Status::kNotPowered, "tuner not active (operation status " + std::to_string(op) + ")");
+    band_ = band;
+    powered_ = true;
+    error_.clear();
+    return Status::kOk;
+}
+
 Status Tuner::identify(Identification& out) {
     std::vector<uint16_t> w;
     if (!cmd_.query(Module::kAppl, cmd::kGetIdentification, 3, w))

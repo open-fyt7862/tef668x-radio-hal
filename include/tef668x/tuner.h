@@ -109,6 +109,11 @@ public:
     Status recover();
     // Mute, antenna off, power off, reset asserted.
     Status powerDown();
+    // Adopts a chip that is already booted and active (for example by an
+    // earlier bench command), without touching the lines or uploading the
+    // patch. Fails with kNotPowered if the operation status is below 2
+    // (assumed: 0 boot, 1 idle, 2 or more active).
+    Status attach(Band band = Band::kFm);
     bool isPowered() const { return powered_; }
 
     Status tune(Band band, uint16_t freq, TuneMode mode = TuneMode::kPreset);
