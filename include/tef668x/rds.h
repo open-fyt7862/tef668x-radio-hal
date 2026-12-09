@@ -50,8 +50,9 @@ public:
     // Clears everything, e.g. after a tune.
     void reset();
 
-    // RDS character set (IEC 62106 annex E, basic Latin range only) to UTF-8.
+    // RDS character set (IEC 62106 annex E) to UTF-8: one RDS byte, or a run of them.
     static std::string charToUtf8(uint8_t c);
+    static std::string bytesToUtf8(const uint8_t* p, size_t n);
 
 private:
     bool ok(const uint8_t e[4], int i) const { return e[i] <= maxError_; }
@@ -73,6 +74,9 @@ private:
     bool rtVersionB_ = false;
     int rtPlusGroupType_ = -1;     // group type code carrying RT+ (type<<1 | B)
     std::array<RtPlusTag, 2> rtPlusTags_{};
+    // Bytes of the published radiotext (state_.radioText), for the RT+ cuts.
+    std::array<uint8_t, 64> rtText_{};
+    int rtLen_ = 0;
 };
 
 }  // namespace tef668x

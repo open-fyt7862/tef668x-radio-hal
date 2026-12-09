@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "tef668x/rds.h"
 
+#include <algorithm>
+
 namespace tef668x {
 
 namespace {
@@ -13,13 +15,42 @@ std::string trimRight(std::string s) {
     while (!s.empty() && s.back() == ' ') s.pop_back();
     return s;
 }
+
+// Bytes 0x80-0xFF of the RDS character set (EN 50067:1998 annex E, IEC 62106), as UTF-8. The same table as
+// LibreHU-FM's RdsText (after redsea's reproduction of the annex).
+const char* const kHigh[128] = {
+    "\xC3\xA1", "\xC3\xA0", "\xC3\xA9", "\xC3\xA8", "\xC3\xAD", "\xC3\xAC", "\xC3\xB3", "\xC3\xB2",  // 0x80
+    "\xC3\xBA", "\xC3\xB9", "\xC3\x91", "\xC3\x87", "\xC5\x9E", "\xCE\xB2", "\xC2\xA1", "\xC4\xB2",  // 0x88
+    "\xC3\xA2", "\xC3\xA4", "\xC3\xAA", "\xC3\xAB", "\xC3\xAE", "\xC3\xAF", "\xC3\xB4", "\xC3\xB6",  // 0x90
+    "\xC3\xBB", "\xC3\xBC", "\xC3\xB1", "\xC3\xA7", "\xC5\x9F", "\xC7\xA7", "\xC4\xB1", "\xC4\xB3",  // 0x98
+    "\xC2\xAA", "\xCE\xB1", "\xC2\xA9", "\xE2\x80\xB0", "\xC7\xA6", "\xC4\x9B", "\xC5\x88", "\xC5\x91",  // 0xA0
+    "\xCF\x80", "\xE2\x82\xAC", "\xC2\xA3", "\x24", "\xE2\x86\x90", "\xE2\x86\x91", "\xE2\x86\x92", "\xE2\x86\x93",  // 0xA8
+    "\xC2\xBA", "\xC2\xB9", "\xC2\xB2", "\xC2\xB3", "\xC2\xB1", "\xC4\xB0", "\xC5\x84", "\xC5\xB1",  // 0xB0
+    "\xC2\xB5", "\xC2\xBF", "\xC3\xB7", "\xC2\xB0", "\xC2\xBC", "\xC2\xBD", "\xC2\xBE", "\xC2\xA7",  // 0xB8
+    "\xC3\x81", "\xC3\x80", "\xC3\x89", "\xC3\x88", "\xC3\x8D", "\xC3\x8C", "\xC3\x93", "\xC3\x92",  // 0xC0
+    "\xC3\x9A", "\xC3\x99", "\xC5\x98", "\xC4\x8C", "\xC5\xA0", "\xC5\xBD", "\xC3\x90", "\xC4\xBF",  // 0xC8
+    "\xC3\x82", "\xC3\x84", "\xC3\x8A", "\xC3\x8B", "\xC3\x8E", "\xC3\x8F", "\xC3\x94", "\xC3\x96",  // 0xD0
+    "\xC3\x9B", "\xC3\x9C", "\xC5\x99", "\xC4\x8D", "\xC5\xA1", "\xC5\xBE", "\xC4\x91", "\xC5\x80",  // 0xD8
+    "\xC3\x83", "\xC3\x85", "\xC3\x86", "\xC5\x92", "\xC5\xB7", "\xC3\x9D", "\xC3\x95", "\xC3\x98",  // 0xE0
+    "\xC3\x9E", "\xC5\x8A", "\xC5\x94", "\xC4\x86", "\xC5\x9A", "\xC5\xB9", "\xC5\xA6", "\xC3\xB0",  // 0xE8
+    "\xC3\xA3", "\xC3\xA5", "\xC3\xA6", "\xC5\x93", "\xC5\xB5", "\xC3\xBD", "\xC3\xB5", "\xC3\xB8",  // 0xF0
+    "\xC3\xBE", "\xC5\x8B", "\xC5\x95", "\xC4\x87", "\xC5\x9B", "\xC5\xBA", "\xC5\xA7", "\x20",  // 0xF8
+};
 }  // namespace
 
 std::string RdsDecoder::charToUtf8(uint8_t c) {
-    // Basic Latin matches ASCII except where IEC 62106 differs; only the
-    // printable ASCII range is mapped, the rest becomes U+FFFD for now.
-    if (c >= 0x20 && c <= 0x7D) return std::string(1, static_cast<char>(c));
-    return "\xEF\xBF\xBD";
+    // 0x20-0x7E stay ASCII, as encoders send them (the annex has a few other signs there). 0x1F is the soft hyphen;
+    // other control codes become spaces.
+    if (c >= 0x20 && c <= 0x7E) return std::string(1, static_cast<char>(c));
+    if (c == 0x1F) return "\xC2\xAD";
+    if (c < 0x80) return " ";
+    return kHigh[c - 0x80];
+}
+
+std::string RdsDecoder::bytesToUtf8(const uint8_t* p, size_t n) {
+    std::string s;
+    for (size_t i = 0; i < n; ++i) s += charToUtf8(p[i]);
+    return s;
 }
 
 void RdsDecoder::reset() {
@@ -31,6 +62,8 @@ void RdsDecoder::reset() {
     rtAbFlag_ = -1;
     rtPlusGroupType_ = -1;
     rtPlusTags_ = {};
+    rtText_.fill(0);
+    rtLen_ = 0;
 }
 
 bool RdsDecoder::feed(const uint16_t block[4], const uint8_t error[4]) {
@@ -89,8 +122,7 @@ bool RdsDecoder::groupPs(uint16_t b, uint16_t d, const uint8_t e[4]) {
     psBuf_[2 * seg + 1] = static_cast<uint8_t>(d & 0xFF);
     psMask_ |= 1u << seg;
     if (psMask_ == 0xF) {
-        std::string ps;
-        for (uint8_t ch : psBuf_) ps += charToUtf8(ch);
+        const std::string ps = bytesToUtf8(psBuf_.data(), psBuf_.size());
         psMask_ = 0;
         if (ps != state_.ps) {
             state_.ps = ps;
@@ -146,11 +178,12 @@ bool RdsDecoder::groupRt(bool versionB, uint16_t b, uint16_t c, uint16_t d, cons
     const int segsNeeded = len == 0 ? 1 : (len + width - 1) / width;
     const uint16_t need = static_cast<uint16_t>(segsNeeded >= 16 ? 0xFFFF : ((1u << segsNeeded) - 1));
     if ((rtMask_ & need) != need) return false;
-    std::string rt;
-    for (int i = 0; i < len; ++i) rt += charToUtf8(rtBuf_[i]);
-    rt = trimRight(rt);
+    while (len > 0 && rtBuf_[len - 1] == ' ') --len;
+    const std::string rt = bytesToUtf8(rtBuf_.data(), static_cast<size_t>(len));
     if (rt == state_.radioText) return false;
     state_.radioText = rt;
+    rtLen_ = len;
+    rtText_ = rtBuf_;
     publishRtPlus();
     return true;
 }
@@ -182,10 +215,11 @@ bool RdsDecoder::groupRtPlus(uint16_t b, uint16_t c, uint16_t d) {
 }
 
 void RdsDecoder::publishRtPlus() {
-    const std::string& rt = state_.radioText;
+    // Tag positions count RDS characters (bytes), not UTF-8 bytes: cut the bytes of the published text, then convert.
     for (const auto& t : rtPlusTags_) {
-        if (t.contentType == 0 || t.start >= rt.size()) continue;
-        std::string v = trimRight(rt.substr(t.start, t.length));
+        if (t.contentType == 0 || t.start >= rtLen_) continue;
+        const size_t n = std::min<size_t>(t.length, static_cast<size_t>(rtLen_ - t.start));
+        std::string v = trimRight(bytesToUtf8(rtText_.data() + t.start, n));
         if (t.contentType == kRtPlusTitle) state_.rtPlusTitle = v;
         if (t.contentType == kRtPlusArtist) state_.rtPlusArtist = v;
         if (t.contentType == kRtPlusAlbum) state_.rtPlusAlbum = v;

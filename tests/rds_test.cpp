@@ -161,7 +161,45 @@ TEST(Rds, ResetClearsState) {
     EXPECT_TRUE(d.state().ps.empty());
 }
 
-TEST(Rds, NonAsciiBecomesReplacementChar) {
+TEST(Rds, CharacterSetAnnexE) {
     EXPECT_EQ(RdsDecoder::charToUtf8('A'), "A");
-    EXPECT_EQ(RdsDecoder::charToUtf8(0x91), "\xEF\xBF\xBD");
+    EXPECT_EQ(RdsDecoder::charToUtf8('~'), "~");
+    EXPECT_EQ(RdsDecoder::charToUtf8(0x82), "\xC3\xA9");       // é
+    EXPECT_EQ(RdsDecoder::charToUtf8(0x8B), "\xC3\x87");       // Ç
+    EXPECT_EQ(RdsDecoder::charToUtf8(0x91), "\xC3\xA4");       // ä
+    EXPECT_EQ(RdsDecoder::charToUtf8(0xA9), "\xE2\x82\xAC");   // €
+    EXPECT_EQ(RdsDecoder::charToUtf8(0xFE), "\xC5\xA7");       // ŧ
+    EXPECT_EQ(RdsDecoder::charToUtf8(0xFF), " ");
+    EXPECT_EQ(RdsDecoder::charToUtf8(0x1F), "\xC2\xAD");       // soft hyphen
+    EXPECT_EQ(RdsDecoder::charToUtf8(0x0A), " ");
+}
+
+TEST(Rds, PsWithAccents) {
+    RdsDecoder d;
+    sendPs(d, std::string("CAF\x82 FM ", 8));
+    EXPECT_EQ(d.state().ps, "CAF\xC3\xA9 FM ");
+}
+
+TEST(Rds, RtPlusCutsOnRdsCharactersNotUtf8Bytes) {
+    RdsDecoder d;
+    feed(d, blockB(3, false, false, 0, 24), 0, 0x4BD7);
+    // "CAFé – ÇA VA": accented letters before both tags; each is 2 UTF-8 bytes but one RDS character.
+    sendRtA(d, std::string("CAF\x82 - \x8B" "A VA", 12), false);
+    EXPECT_EQ(d.state().radioText, "CAF\xC3\xA9 - \xC3\x87" "A VA");
+    // Title: start 0 length 4 ("CAFé"). Artist: start 7 length 5 ("ÇA VA").
+    uint16_t c = static_cast<uint16_t>((1 << 13) | (0 << 7) | (3 << 1) | 0);
+    uint16_t dd = static_cast<uint16_t>((4 << 11) | (7 << 5) | 4);
+    EXPECT_TRUE(feed(d, blockB(12, false, false, 0, 1 << 3), c, dd));
+    EXPECT_EQ(d.state().rtPlusTitle, "CAF\xC3\xA9");
+    EXPECT_EQ(d.state().rtPlusArtist, "\xC3\x87" "A VA");
+}
+
+TEST(Rds, RtPlusTagPastTheEndIsClipped) {
+    RdsDecoder d;
+    feed(d, blockB(3, false, false, 0, 24), 0, 0x4BD7);
+    sendRtA(d, std::string("NEWS \x82T\x82", 8), false);
+    // Title at 5, length 32: clipped to the 3 characters left, never half a UTF-8 sequence.
+    uint16_t c = static_cast<uint16_t>((1 << 13) | (5 << 7) | (31 << 1) | 0);
+    feed(d, blockB(12, false, false, 0, 1 << 3), c, 0);
+    EXPECT_EQ(d.state().rtPlusTitle, "\xC3\xA9T\xC3\xA9");
 }
